@@ -145,22 +145,22 @@ def one(a):
     print(time.ctime(), "encoded", a, flush=True)
 
 
-def join(res):
-    (seg / (res + ".txt")).write_text(
+def join(res, *, source=seg, target=dest):
+    (source / (res + ".txt")).write_text(
         "ffconcat version 1.0\n"
         + "".join(
             f"file {seq(a, res).name}\nduration {(ranges[a] - a + 1) / 24:.7f}\n"
             for a in sorted(ranges)
         )
     )
-    temp = dest / (prefix + "-" + res + ".part.mp4")
+    temp = target / (prefix + "-" + res + ".part.mp4")
     args = [
         "-f",
         "concat",
         "-safe",
         "0",
         "-i",
-        seg / (res + ".txt"),
+        source / (res + ".txt"),
         "-i",
         post / "Street-Christmas.wav",
         "-i",
@@ -208,6 +208,7 @@ def join(res):
     ]
     run(args)
     disable_captions(temp)
-    result = dest / (prefix + "-" + res + ".mp4")
+    result = target / (prefix + "-" + res + ".mp4")
     os.replace(temp, result)
     print(time.ctime(), result, result.stat().st_size, flush=True)
+    return result

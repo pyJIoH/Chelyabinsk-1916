@@ -43,3 +43,4 @@ __pycache__/
 *.pem
 *.key
 *.blend
+/ultra/archive/

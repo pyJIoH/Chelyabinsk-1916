@@ -273,6 +273,37 @@ def grade(start):
     mobile.portrait(start)
 
 
+def assemble(archive):
+    """Reproduce the original masters without altering the local source clips."""
+    receipt = read_json(Path("assets/master.json"))
+    if not archive.is_dir():
+        raise RuntimeError(
+            "No private archive of encoded segments. Use ./film build to render the public scene."
+        )
+    with tempfile.TemporaryDirectory(prefix="assemble-", dir=CACHE) as tmp_dir:
+        scratch = Path(tmp_dir)
+        for fmt in FORMATS:
+            for a in master.order:
+                name = master.seq(a, fmt).name
+                source = archive / name
+                if not source.is_file() or sha(source) != receipt["segments"][name]:
+                    raise RuntimeError(f"Missing or changed original segment: {name}")
+                (scratch / name).symlink_to(source.resolve())
+        master.meta()
+        ready = []
+        for fmt in FORMATS:
+            output = master.join(fmt, source=scratch, target=scratch)
+            if sha(output) != receipt["output"][fmt]:
+                raise RuntimeError(
+                    f"{fmt} differs from the original master. Check FFmpeg, soundtrack and metadata, "
+                    "or use ./film build to create a new render."
+                )
+            ready.append(output)
+        for output in ready:
+            output.replace(dest / output.name)
+            print(f"Original SHA-256 verified: {dest / output.name}")
+
+
 def build(args):
     archive = args.plates
     if archive:
@@ -320,6 +351,17 @@ def main():
         "doctor", help="Check scene, cameras, encoder and compositing dependencies"
     )
     sub.add_parser("preview", help="Render a small contact sheet in Blender")
+    saved = sub.add_parser(
+        "assemble",
+        help="Recreate the exact masters from a private archive of final segments",
+    )
+    saved.add_argument(
+        "folder",
+        nargs="?",
+        type=Path,
+        default=base / "archive",
+        help="Local folder with all 42 original segments (default: ultra/archive)",
+    )
     b = sub.add_parser("build", help="Render and assemble the 60 s Ultra films")
     b.add_argument(
         "--plates",
@@ -345,6 +387,8 @@ def main():
             raise RuntimeError("A build is already active in this checkout.")
         if args.action == "fetch":
             install_scene()
+        elif args.action == "assemble":
+            assemble(args.folder)
         elif args.action == "verify":
             run_script("verify")
             run_script("checktitles")
