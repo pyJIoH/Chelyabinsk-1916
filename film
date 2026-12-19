@@ -1,0 +1,33 @@
+#!/bin/sh
+# Bootstrap the Python used for editing. Blender has its own Python.
+set -eu
+cd "$(dirname "$0")"
+if [ "${1:-}" = skill ]; then
+    git submodule update --init --recursive -- skills/historic-city-film-skill
+    test -f .agents/skills/historic-city-film/SKILL.md
+    test -f .claude/skills/historic-city-film/SKILL.md
+    echo "historic-city-film ready for Codex and Claude Code"
+    exit 0
+fi
+if [ ! -x .venv/bin/python ]; then
+    if [ -z "${PYTHON:-}" ]; then
+        PYTHON=$(command -v python3.13 || true)
+        if [ -z "$PYTHON" ] && [ -x /opt/homebrew/bin/python3.13 ]; then
+            PYTHON=/opt/homebrew/bin/python3.13
+        fi
+    fi
+    if [ -z "$PYTHON" ]; then
+        echo 'Install Python 3.13 or set PYTHON to its executable.' >&2
+        exit 1
+    fi
+    "$PYTHON" -m venv .venv
+fi
+if ! cmp -s requirements.txt .venv/film-dependencies; then
+    .venv/bin/python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements.txt
+    cp requirements.txt .venv/film-dependencies
+fi
+export PYTHONNOUSERSITE=1 PYTHONUTF8=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+if [ "$(uname -s)" = Darwin ] && command -v caffeinate >/dev/null 2>&1; then
+    exec caffeinate -i .venv/bin/python -u ultra/src/pipeline.py "$@"
+fi
+exec .venv/bin/python -u ultra/src/pipeline.py "$@"

@@ -1,0 +1,3 @@
+[submodule "skills/historic-city-film-skill"]
+	path = skills/historic-city-film-skill
+	url = https://github.com/pyJIoH/historic-city-film-skill.git
